@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maç Performans Panelim / My Match Performance Dashboard</title>
+<style>
+:root {
+  --bg: #f9f9f7;
+  --surface: #fcfcfb;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #898781;
+  --border: rgba(11,11,11,0.10);
+  --grid: #e1e0d9;
+  --accent: #2a78d6;
+  --accent-2: #eb6834;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0d0d;
+    --surface: #1a1a19;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --muted: #898781;
+    --border: rgba(255,255,255,0.10);
+    --grid: #2c2c2a;
+    --accent: #3987e5;
+    --accent-2: #d95926;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  margin: 0; padding: 20px 16px 60px;
+}
+h1, h2, .tnum { font-family: "Oswald", system-ui, sans-serif; }
+h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 12px; font-weight: 600; }
+.wrap { max-width: 760px; margin: 0 auto; }
+
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; }
+.syncbox { text-align: right; }
+.syncbtn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.syncbtn:disabled { opacity: .6; cursor: default; }
+.syncstatus { font-size: 11px; color: var(--muted); margin-top: 6px; max-width: 220px; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 10px; text-align: center; }
+.tnum { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tlabel { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; margin-top: 4px; }
+@media (max-width: 480px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 16px; margin-bottom: 16px; }
+.card h3 { font-size: 12.5px; color: var(--text-2); margin: 16px 0 8px; font-weight: 600; }
+.note { font-size: 12.5px; color: var(--text-2); margin: 8px 0 0; line-height: 1.5; }
+
+.chart-box { display: flex; align-items: flex-end; gap: 6px; height: 150px; }
+.chart-box.scroll { overflow-x: auto; justify-content: flex-start; }
+.bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; flex: 1; min-width: 30px; position: relative; }
+.bar-col .bval { font-size: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; margin-bottom: 3px; white-space: nowrap; }
+.bar-col .btrack { width: 100%; max-width: 28px; display: flex; align-items: flex-end; gap: 2px; height: 100%; }
+.bar-col .bfill { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+.bar-col .blabel { font-size: 9.5px; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+.bar-col .bn { font-size: 9px; color: var(--muted); }
+
+.legend { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+.legend .litem { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+.legend .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.lb-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.lb-rank { width: 16px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.lb-name { width: 130px; flex-shrink: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-track { flex: 1; height: 10px; background: var(--grid); border-radius: 5px; overflow: hidden; min-width: 0; }
+.lb-fill { height: 100%; background: var(--accent); border-radius: 5px; }
+.lb-val { width: 34px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); flex-shrink: 0; }
+
+.compare { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
+.cval { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cval.you { text-align: right; color: var(--accent); }
+.cval.opp { text-align: left; color: var(--accent-2); }
+.clabel { font-size: 10.5px; color: var(--muted); text-align: center; white-space: nowrap; }
+
+.insight-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--text-2); }
+.insight-list li { margin-bottom: 10px; }
+.insight-list li::marker { color: var(--accent); }
+.insight-en { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+
+.squad-wrap { overflow-x: auto; }
+.squad-table { border-collapse: collapse; width: 100%; font-size: 12.5px; white-space: nowrap; }
+.squad-table th, .squad-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.squad-table td.num, .squad-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.squad-table th { color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface); }
+.squad-table th:hover { color: var(--text); }
+.squad-table th.sorted::after { content: " \25BE"; }
+.squad-table th.sorted.asc::after { content: " \25B4"; }
+.squad-table tbody tr:hover { background: var(--grid); }
+.squad-search { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; margin-bottom: 10px; font-family: inherit; }
+
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <div class="eyebrow">DLS Tracker &middot; Yerel / Local</div>
+      <h1>Maç Performans Panelim / My Match Performance Dashboard</h1>
+    </div>
+    <div class="syncbox">
+      <button class="syncbtn" id="syncBtn">Yeni Maçları Çek / Fetch New Matches</button>
+      <div class="syncstatus" id="syncStatus">yükleniyor / loading&hellip;</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Otomatik Bulgular / Auto-generated Insights</h2>
+    <div id="insightList"></div>
+  </div>
+
+  <div class="tiles" id="overviewTiles"></div>
+  <div class="tiles" id="extendedTiles"></div>
+
+  <div class="card">
+    <h2>Possession ile Sonuç İlişkisi / Possession vs Result</h2>
+    <div class="chart-box" id="chart-possession"></div>
+    <p class="note" id="possessionNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Şut &amp; İsabet Oranları / Shots &amp; Accuracy</h2>
+    <div class="compare">
+      <div class="cval you" id="cmpShots">-</div><div class="clabel">Şut / Maç<br>Shots / Match</div><div class="cval opp" id="cmpShotsOpp">-</div>
+    </div>
+    <div class="compare">
+      <div class="cval you" id="cmpSot">-</div><div class="clabel">İsabetli / Maç<br>On Target / Match</div><div class="cval opp" id="cmpSotOpp">-</div>
+    </div>
+    <div class="compare">
+      <div class="cval you" id="cmpAcc">-</div><div class="clabel">İsabet % / Accuracy %</div><div class="cval opp" id="cmpAccOpp">-</div>
+    </div>
+    <div class="legend"><span class="litem"><i class="sw" style="background:var(--accent)"></i>Sen / You</span><span class="litem"><i class="sw" style="background:var(--accent-2)"></i>Rakip / Opponent</span></div>
+    <h3>Sonuca Göre İsabet Oranı / Accuracy by Result</h3>
+    <div class="chart-box" id="chart-acc-result"></div>
+  </div>
+
+  <div class="card">
+    <h2>Gol Dakikası Dağılımı / Goal Minute Distribution</h2>
+    <div class="chart-box" id="chart-goal-minutes"></div>
+    <div class="legend"><span class="litem"><i class="sw" style="background:var(--accent)"></i>Attığın / Scored</span><span class="litem"><i class="sw" style="background:var(--accent-2)"></i>Yediğin / Conceded</span></div>
+  </div>
+
+  <div class="card">
+    <h2>En Çok Gol Atanlar / Top Scorers</h2>
+    <div id="lb-scorers"></div>
+  </div>
+
+  <div class="card">
+    <h2>En Çok Asist Yapanlar / Top Assisters</h2>
+    <div id="lb-assisters"></div>
+  </div>
+
+  <div class="card">
+    <h2>Maçın Adamı (MOTM) Sıralaması / Man of the Match Ranking</h2>
+    <div id="lb-motm"></div>
+  </div>
+
+  <div class="card">
+    <h2>Gol + Asist Katkı Sıralaması / Goal + Assist Contribution Ranking</h2>
+    <div id="lb-contrib"></div>
+  </div>
+
+  <div class="card">
+    <h2>Ölümcül İkililer / Deadliest Duos</h2>
+    <p class="note" style="margin:0 0 8px">Gol &larr; asist kombinasyonu en çok tekrar edenler. / Most-repeated goal &larr; assist combinations.</p>
+    <div id="lb-duos"></div>
+  </div>
+
+  <div class="card">
+    <h2>Disiplin Raporu / Discipline Report</h2>
+    <p class="note" style="margin:0 0 8px">Senin takımından en çok kart gören oyuncular (&#11035; kırmızı kart sayısı). / Most-carded players on your team (&#11035; = red card count).</p>
+    <div id="lb-discipline"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hücum Detayları / Attack Details</h2>
+    <div class="compare">
+      <div class="cval you" id="atkShotsPerGoal">-</div><div class="clabel">Şut / Gol<br>Shots / Goal</div><div class="cval opp" id="atkSotPerGoal">-</div>
+    </div>
+    <p class="note" style="margin:0 0 10px">(sağdaki: isabetli şut / gol &middot; right side: shots on target / goal)</p>
+    <div class="compare">
+      <div class="cval you" id="atkCornersUser">-</div><div class="clabel">Korner Ort.<br>Avg Corners</div><div class="cval opp" id="atkCornersOpp">-</div>
+    </div>
+    <div class="compare">
+      <div class="cval you" id="atkOffsidesUser">-</div><div class="clabel">Ofsayt Ort.<br>Avg Offsides</div><div class="cval opp" id="atkOffsidesOpp">-</div>
+    </div>
+    <h3>İlk Gol Etkisi / First-Goal Effect</h3>
+    <div class="tiles" style="margin-bottom:0">
+      <div class="tile"><div class="tnum" id="fgFirstPct">-</div><div class="tlabel">İlk Golü Atma Oranı<br>Scored First Rate</div></div>
+      <div class="tile"><div class="tnum" id="fgWinWhenFirst">-</div><div class="tlabel">İlk Golde Win%<br>Win% When First</div></div>
+      <div class="tile"><div class="tnum" id="fgWinWhenConceded">-</div><div class="tlabel">İlk Gol Yiyince Win%<br>Win% When Conceded First</div></div>
+      <div class="tile"><div class="tnum" id="fgComeback">-</div><div class="tlabel">Geriden Gelip Kazanma<br>Comeback Win Rate</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Savunma Detayları / Defense Details</h2>
+    <div class="compare">
+      <div class="cval you" id="defOppConv">-</div><div class="clabel">Rakip Gol Dönüşüm (şut)<br>Opp. Conversion (shots)</div><div class="cval opp" id="defOppSotConv">-</div>
+    </div>
+    <p class="note" style="margin:0 0 10px">(sağdaki: isabetli şut başına dönüşüm &middot; right side: conversion per shot on target)</p>
+    <div class="compare">
+      <div class="cval you" id="defFoulsWin">-</div><div class="clabel">Ort. Faul (Galibiyet / Mağlubiyet)<br>Avg Fouls (Win / Loss)</div><div class="cval opp" id="defFoulsLoss">-</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Maç Süresine Göre Kırılım / Breakdown by Match Length</h2>
+    <div class="chart-box" id="chart-length"></div>
+    <p class="note">Min alanına göre (örn. 40 dk hızlı maç / 90 dk tam maç). / By the raw "Min" field (e.g. a 40-min quick match vs a full 90-min match).</p>
+  </div>
+
+  <div class="card">
+    <h2>Oyun Moduna Göre Kırılım (MDI) / Breakdown by Game Mode (MDI)</h2>
+    <div class="chart-box" id="chart-mode"></div>
+    <p class="note">MDI alanının tam anlamı çözülmedi; ham mod id'sine göre gruplanmıştır — anlamını bilen biri PR açarsa seve seve güncellerim. / The exact meaning of the raw "MDI" field hasn't been fully decoded yet; matches are grouped by the raw mode id as-is. If you know what it maps to (game mode, event type, etc.), a PR explaining it is very welcome.</p>
+  </div>
+
+  <div class="card">
+    <h2>Haftanın Gününe Göre Performans / Performance by Day of Week</h2>
+    <div class="chart-box" id="chart-weekday"></div>
+  </div>
+
+  <div class="card">
+    <h2>Saatlik Performans / Performance by Hour</h2>
+    <div class="chart-box scroll" id="chart-hourly"></div>
+    <p class="note">TR saati (UTC+3) varsayılmıştır. / Assumes Turkey time (UTC+3).</p>
+  </div>
+
+  <div class="card">
+    <h2>Seri (Tilt) Etkisi &mdash; Kayıp Serisi Sonrası / Streak (Tilt) Effect &mdash; After Losing Streaks</h2>
+    <div class="chart-box" id="chart-streak-loss"></div>
+  </div>
+
+  <div class="card">
+    <h2>Seri Etkisi &mdash; Galibiyet Serisi Sonrası / Streak Effect &mdash; After Winning Streaks</h2>
+    <div class="chart-box" id="chart-streak-win"></div>
+  </div>
+
+  <div class="tiles" id="extraTiles"></div>
+
+  <div class="card">
+    <h2>Kadro Özellikleri / Squad Attributes</h2>
+    <input type="text" class="squad-search" id="squadSearch" placeholder="Oyuncu adına göre filtrele… / Filter by player name…">
+    <div class="squad-wrap">
+      <table class="squad-table" id="squadTable">
+        <thead>
+          <tr>
+            <th data-key="name" title="Player name">Oyuncu / Player</th>
+            <th data-key="position" title="Position">Poz. / Pos.</th>
+            <th data-key="ovr" class="num sorted desc" title="Overall rating">OVR</th>
+            <th data-key="foot" title="Preferred foot">Ayak / Foot</th>
+            <th data-key="speed" class="num" title="Speed">HIZ / SPD</th>
+            <th data-key="acceleration" class="num" title="Acceleration">HZL / ACC</th>
+            <th data-key="stamina" class="num" title="Stamina">DAY / STA</th>
+            <th data-key="strength" class="num" title="Strength">GÜÇ / STR</th>
+            <th data-key="control" class="num" title="Ball control">KON / CTL</th>
+            <th data-key="pass" class="num" title="Passing">PAS / PAS</th>
+            <th data-key="shot" class="num" title="Shooting">ŞUT / SHO</th>
+            <th data-key="tackle" class="num" title="Tackling">TKP / TCK</th>
+          </tr>
+        </thead>
+        <tbody id="squadTableBody"></tbody>
+      </table>
+    </div>
+    <p class="note">ADB ile telefondan elle okunan oyuncu kartları — kadronun tamamı değil, şu ana kadar görülen oyuncular. / Player cards read by hand from the phone via ADB — not the full squad, just the players seen so far.</p>
+  </div>
+
+  <div class="card">
+    <p class="note">Maç detayları sunucuda tam 1 yıl sonra otomatik siliniyor (API'nin kendi saklama süresi) &mdash; bu panel yalnızca o pencere içinde kalan maçları gösterir. "Yeni Maçları Çek" butonu yalnızca son senkronizasyondan sonraki maçları tarar ve yerel dls_matches_raw.json / dls_matches.db dosyalarını günceller.<br><span class="insight-en">Match details are auto-deleted by the server after exactly 1 year (the API's own retention window) &mdash; this dashboard only ever shows matches still inside that window. The "Fetch New Matches" button only scans for matches after the last sync and updates the local dls_matches_raw.json / dls_matches.db files.</span></p>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Bu iki değer, DLS'in resmi "StatsTracker" servisine karşı SENİN hesabını
+  // tanımlar. Public bir repoda gerçek değerlerini asla paylaşma — başka biri
+  // bu kimlikle senin maç geçmişini sorgulayabilir. Kendi değerlerini bulmak
+  // için README'deki "Kendi verinle çalıştırma" bölümüne bak.
+  // (EN: these two values identify YOUR account to DLS's own "StatsTracker"
+  // backend. Never share real values in a public repo — anyone holding them
+  // could query this account's live match history. See the README's "Using
+  // it with your own data" section to find your own values.)
+  var TID = "YOUR_TRACKER_ID_HERE";
+  var ITS = 0; // kendi hesabının "install timestamp" değeri / your account's "install timestamp"
+  var LIM = 10;
+  var API_URL = "https://st.cf.api.ftpub.net/StatsTracker_Frontline";
+  var DELAY_MS = 450;
+
+  var state = { matches: [], goals: [], cards: [], players: [] };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function fmtSigned(n) { var r = Math.round(n * 100) / 100; return (r > 0 ? "+" : "") + r.toFixed(2); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function resultColor(pct) {
+    if (pct >= 55) return "var(--good)";
+    if (pct >= 40) return "var(--warning)";
+    return "var(--critical)";
+  }
+
+  // ---------- data load ----------
+
+  function loadData() {
+    return Promise.all([
+      fetch("/data/matches.json").then(function (r) { return r.json(); }),
+      fetch("/data/goals.json").then(function (r) { return r.json(); }),
+      fetch("/data/cards.json").then(function (r) { return r.json(); }),
+      fetch("/data/players.json").then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+    ]).then(function (res) {
+      state.matches = res[0];
+      state.goals = res[1];
+      state.cards = res[2];
+      state.players = res[3] || [];
+    });
+  }
+
+  // ---------- stats ----------
+
+  function computeAll() {
+    var matches = state.matches, goals = state.goals;
+    var n = matches.length, w = 0, d = 0, l = 0, sf = 0, sa = 0;
+    matches.forEach(function (m) {
+      if (m.result === "W") w++; else if (m.result === "D") d++; else l++;
+      sf += m.user_score; sa += m.opponent_score;
+    });
+    var overview = { n: n, w: w, d: d, l: l, win_pct: n ? w / n * 100 : 0, avg_for: n ? sf / n : 0, avg_against: n ? sa / n : 0, avg_diff: n ? (sf - sa) / n : 0 };
+
+    var buckets = [
+      { label: "<40%", min: -1, max: 40, n: 0, wins: 0 },
+      { label: "40-50%", min: 40, max: 50, n: 0, wins: 0 },
+      { label: "50-60%", min: 50, max: 60, n: 0, wins: 0 },
+      { label: "60-70%", min: 60, max: 70, n: 0, wins: 0 },
+      { label: ">=70%", min: 70, max: 1000, n: 0, wins: 0 }
+    ];
+    var pxs = [], pys = [];
+    matches.forEach(function (m) {
+      if (m.user_possession_pct == null) return;
+      pxs.push(m.user_possession_pct); pys.push(m.goal_diff);
+      for (var i = 0; i < buckets.length; i++) {
+        if (m.user_possession_pct >= buckets[i].min && m.user_possession_pct < buckets[i].max) { buckets[i].n++; if (m.result === "W") buckets[i].wins++; break; }
+      }
+    });
+    buckets.forEach(function (b) { b.win_pct = b.n ? b.wins / b.n * 100 : 0; });
+    var corr = pearson(pxs, pys);
+
+    var us = 0, usot = 0, osh = 0, osot = 0, cN = 0;
+    matches.forEach(function (m) {
+      if (m.user_shots == null) return;
+      cN++; us += m.user_shots; usot += m.user_shots_on_target || 0;
+      osh += m.opp_shots || 0; osot += m.opp_shots_on_target || 0;
+    });
+    var shotsOverview = { avg_user_shots: cN ? us / cN : 0, avg_user_sot: cN ? usot / cN : 0, avg_opp_shots: cN ? osh / cN : 0, avg_opp_sot: cN ? osot / cN : 0, user_acc: us ? usot / us * 100 : 0, opp_acc: osh ? osot / osh * 100 : 0 };
+
+    var groups = { W: { n: 0, s: 0, sot: 0, label: "W" }, D: { n: 0, s: 0, sot: 0, label: "D" }, L: { n: 0, s: 0, sot: 0, label: "L" } };
+    matches.forEach(function (m) { var g = groups[m.result]; g.n++; g.s += m.user_shots || 0; g.sot += m.user_shots_on_target || 0; });
+    var shotsByResult = ["W", "D", "L"].map(function (r) { var g = groups[r]; return { result: r, label: g.label, n: g.n, acc_pct: g.s ? g.sot / g.s * 100 : 0 }; });
+
+    var mbuckets = [
+      { label: "00-15", max: 15 }, { label: "16-30", max: 30 }, { label: "31-45", max: 45 },
+      { label: "46-60", max: 60 }, { label: "61-75", max: 75 }, { label: "76-90", max: 90 }, { label: "90+", max: 999 }
+    ];
+    mbuckets.forEach(function (b) { b.scored = 0; b.conceded = 0; });
+    var scorers = {}, assisters = {};
+    goals.forEach(function (g) {
+      var b = mbuckets[mbuckets.length - 1];
+      for (var i = 0; i < mbuckets.length; i++) if (g.minute <= mbuckets[i].max) { b = mbuckets[i]; break; }
+      if (g.side === "user") { b.scored++; if (g.scorer) scorers[g.scorer] = (scorers[g.scorer] || 0) + 1; if (g.assister) assisters[g.assister] = (assisters[g.assister] || 0) + 1; }
+      else b.conceded++;
+    });
+    var topScorers = Object.keys(scorers).map(function (k) { return { name: k, n: scorers[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+    var topAssisters = Object.keys(assisters).map(function (k) { return { name: k, n: assisters[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+
+    // Haftanin gunu kisaltmalari (TR) + Ingilizce karsiligi (chart etiketi icin).
+    // Short Turkish weekday codes + their English counterpart (used for chart labels).
+    var WD = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+    var WD_EN = { "Paz": "Sun", "Pzt": "Mon", "Sal": "Tue", "Çar": "Wed", "Per": "Thu", "Cum": "Fri", "Cmt": "Sat" };
+    var wdBuckets = []; for (var i = 0; i < 7; i++) wdBuckets.push({ label: WD[i], n: 0, wins: 0 });
+    var hrBuckets = []; for (var i = 0; i < 24; i++) hrBuckets.push({ label: (i < 10 ? "0" + i : "" + i), n: 0, wins: 0 });
+    matches.forEach(function (m) {
+      var dt = new Date((m.mtm + 3 * 3600) * 1000);
+      var wd = wdBuckets[dt.getUTCDay()]; wd.n++; if (m.result === "W") wd.wins++;
+      var hr = hrBuckets[dt.getUTCHours()]; hr.n++; if (m.result === "W") hr.wins++;
+    });
+    var order = [1, 2, 3, 4, 5, 6, 0];
+    var weekdayPerf = order.map(function (i) { var x = wdBuckets[i]; return { label: x.label, n: x.n, win_pct: x.n ? x.wins / x.n * 100 : 0 }; });
+    var hourlyPerf = hrBuckets.filter(function (x) { return x.n > 0; }).map(function (x) { return { label: x.label, n: x.n, win_pct: x.n ? x.wins / x.n * 100 : 0 }; });
+
+    var sortedByTime = matches.slice().sort(function (a, b) { return a.mtm - b.mtm; });
+    function streakCalc(winSide) {
+      var buckets = [0, 0, 0, 0, 0], wins = [0, 0, 0, 0, 0], streak = 0;
+      sortedByTime.forEach(function (m) {
+        var k = streak < 4 ? streak : 4;
+        buckets[k]++; if (m.result === "W") wins[k]++;
+        streak = (m.result === winSide) ? streak + 1 : 0;
+      });
+      var labels = ["0", "1", "2", "3", "4+"];
+      return labels.map(function (lab, i) { return { label: lab, n: buckets[i], win_pct: buckets[i] ? wins[i] / buckets[i] * 100 : 0 }; });
+    }
+    var streakLoss = streakCalc("L"), streakWin = streakCalc("W");
+
+    var home = { n: 0, wins: 0 }, away = { n: 0, wins: 0 };
+    matches.forEach(function (m) { var t = m.is_home ? home : away; t.n++; if (m.result === "W") t.wins++; });
+    var homeAway = {
+      home: { win_pct: home.n ? home.wins / home.n * 100 : 0 },
+      away: { win_pct: away.n ? away.wins / away.n * 100 : 0 }
+    };
+
+    var ur = 0, uy = 0, orr = 0, oy = 0, rm = 0, rmw = 0;
+    matches.forEach(function (m) {
+      ur += m.user_red || 0; uy += m.user_yellow || 0; orr += m.opp_red || 0; oy += m.opp_yellow || 0;
+      if ((m.user_red || 0) > 0) { rm++; if (m.result === "W") rmw++; }
+    });
+    var cards = { user_red: ur, user_yellow: uy, opp_red: orr, opp_yellow: oy, red_matches: rm, red_win_pct: rm ? rmw / rm * 100 : null };
+
+    return {
+      overview: overview, possessionBuckets: buckets, corr: corr, shotsOverview: shotsOverview, shotsByResult: shotsByResult,
+      goalMinutes: mbuckets, topScorers: topScorers, topAssisters: topAssisters,
+      weekdayPerf: weekdayPerf, hourlyPerf: hourlyPerf, streakLoss: streakLoss, streakWin: streakWin,
+      homeAway: homeAway, cards: cards, WD_EN: WD_EN
+    };
+  }
+
+  function pearson(xs, ys) {
+    var n = xs.length; if (n < 2) return null;
+    var mx = xs.reduce(function (a, b) { return a + b; }, 0) / n;
+    var my = ys.reduce(function (a, b) { return a + b; }, 0) / n;
+    var cov = 0, sx = 0, sy = 0;
+    for (var i = 0; i < n; i++) { var dx = xs[i] - mx, dy = ys[i] - my; cov += dx * dy; sx += dx * dx; sy += dy * dy; }
+    return (sx > 0 && sy > 0) ? cov / Math.sqrt(sx * sy) : null;
+  }
+
+  function computeExtra() {
+    var matches = state.matches, goals = state.goals, cards = state.cards;
+    var sortedByTime = matches.slice().sort(function (a, b) { return a.mtm - b.mtm; });
+    var n = matches.length;
+    var w = matches.filter(function (m) { return m.result === "W"; }).length;
+    var d = matches.filter(function (m) { return m.result === "D"; }).length;
+
+    // extended overview
+    var pts = 3 * w + d;
+    var cleanSheets = matches.filter(function (m) { return m.opponent_score === 0; }).length;
+    var scoreless = matches.filter(function (m) { return m.user_score === 0; }).length;
+
+    var longestWin = 0, curWin = 0, longestLoss = 0, curLoss = 0;
+    sortedByTime.forEach(function (m) {
+      if (m.result === "W") { curWin++; longestWin = Math.max(longestWin, curWin); } else curWin = 0;
+      if (m.result === "L") { curLoss++; longestLoss = Math.max(longestLoss, curLoss); } else curLoss = 0;
+    });
+
+    function form(count) {
+      var slice = sortedByTime.slice(-count);
+      var fw = slice.filter(function (m) { return m.result === "W"; }).length;
+      var fd = slice.filter(function (m) { return m.result === "D"; }).length;
+      var fl = slice.length - fw - fd;
+      return { n: slice.length, w: fw, d: fd, l: fl, win_pct: slice.length ? fw / slice.length * 100 : 0 };
+    }
+    var last10 = form(10), last20 = form(20);
+
+    var extendedOverview = {
+      avg_pts: n ? pts / n : 0,
+      clean_sheet_pct: n ? cleanSheets / n * 100 : 0,
+      clean_sheets: cleanSheets,
+      scoreless_pct: n ? scoreless / n * 100 : 0,
+      scoreless: scoreless,
+      longest_win: longestWin, longest_loss: longestLoss,
+      last10: last10, last20: last20
+    };
+
+    // attack extra
+    var totalUserShots = 0, totalUserSot = 0, totalUserGoals = 0, totalCornersU = 0, totalCornersO = 0, totalOffU = 0, totalOffO = 0;
+    matches.forEach(function (m) {
+      totalUserShots += m.user_shots || 0; totalUserSot += m.user_shots_on_target || 0; totalUserGoals += m.user_score || 0;
+      totalCornersU += m.user_corners || 0; totalCornersO += m.opp_corners || 0;
+      totalOffU += m.user_offsides || 0; totalOffO += m.opp_offsides || 0;
+    });
+    var attackExtra = {
+      shots_per_goal: totalUserGoals ? totalUserShots / totalUserGoals : null,
+      sot_per_goal: totalUserGoals ? totalUserSot / totalUserGoals : null,
+      avg_corners_user: n ? totalCornersU / n : 0,
+      avg_corners_opp: n ? totalCornersO / n : 0,
+      avg_offsides_user: n ? totalOffU / n : 0,
+      avg_offsides_opp: n ? totalOffO / n : 0
+    };
+
+    // first goal / comeback analysis
+    var firstByMatch = {};
+    goals.forEach(function (g) {
+      var cur = firstByMatch[g.match_id];
+      if (!cur || g.minute < cur.minute) firstByMatch[g.match_id] = { minute: g.minute, side: g.side };
+    });
+    var withGoals = 0, userFirst = 0, oppFirst = 0, userFirstWins = 0, oppFirstWins = 0, comebackWins = 0;
+    matches.forEach(function (m) {
+      var fg = firstByMatch[m.match_id];
+      if (!fg) return;
+      withGoals++;
+      if (fg.side === "user") { userFirst++; if (m.result === "W") userFirstWins++; }
+      else { oppFirst++; if (m.result === "W") { oppFirstWins++; comebackWins++; } }
+    });
+    var firstGoalStats = {
+      with_goals: withGoals,
+      user_first_pct: withGoals ? userFirst / withGoals * 100 : 0,
+      win_pct_when_first: userFirst ? userFirstWins / userFirst * 100 : 0,
+      win_pct_when_conceded_first: oppFirst ? oppFirstWins / oppFirst * 100 : 0,
+      comeback_wins: comebackWins,
+      opp_first_n: oppFirst
+    };
+
+    // defense extra
+    var totalOppShots = 0, totalOppSot = 0, totalOppGoals = 0, foulsW = 0, foulsWn = 0, foulsL = 0, foulsLn = 0;
+    matches.forEach(function (m) {
+      totalOppShots += m.opp_shots || 0; totalOppSot += m.opp_shots_on_target || 0; totalOppGoals += m.opponent_score || 0;
+      if (m.result === "W") { foulsW += m.user_fouls || 0; foulsWn++; }
+      if (m.result === "L") { foulsL += m.user_fouls || 0; foulsLn++; }
+    });
+    var defenseExtra = {
+      opp_conversion: totalOppShots ? totalOppGoals / totalOppShots * 100 : 0,
+      opp_sot_conversion: totalOppSot ? totalOppGoals / totalOppSot * 100 : 0,
+      avg_fouls_in_win: foulsWn ? foulsW / foulsWn : 0,
+      avg_fouls_in_loss: foulsLn ? foulsL / foulsLn : 0
+    };
+
+    // player extra: MOTM, goal+assist contribution, deadliest duo
+    var motmCounts = {};
+    matches.forEach(function (m) { if (m.motm) motmCounts[m.motm] = (motmCounts[m.motm] || 0) + 1; });
+    var motmLeaderboard = Object.keys(motmCounts).map(function (k) { return { name: k, n: motmCounts[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+
+    var contrib = {};
+    goals.forEach(function (g) {
+      if (g.side !== "user") return;
+      if (g.scorer) contrib[g.scorer] = (contrib[g.scorer] || 0) + 1;
+      if (g.assister) contrib[g.assister] = (contrib[g.assister] || 0) + 1;
+    });
+    var contributionLeaderboard = Object.keys(contrib).map(function (k) { return { name: k, n: contrib[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+
+    var duoCounts = {};
+    goals.forEach(function (g) {
+      if (g.side === "user" && g.scorer && g.assister) {
+        var key = g.scorer + " ← " + g.assister;
+        duoCounts[key] = (duoCounts[key] || 0) + 1;
+      }
+    });
+    var deadliestDuos = Object.keys(duoCounts).map(function (k) { return { name: k, n: duoCounts[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
+
+    var disciplineCounts = {};
+    cards.forEach(function (c) {
+      if (c.side !== "user" || !c.player) return;
+      var e = disciplineCounts[c.player] || (disciplineCounts[c.player] = { name: c.player, n: 0, red: 0 });
+      e.n++; if (!c.is_yellow) e.red++;
+    });
+    var disciplineLeaderboard = Object.keys(disciplineCounts).map(function (k) { return disciplineCounts[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10);
+
+    // match length (Min) breakdown — coarse buckets (raw values are near-continuous, 3-127)
+    var lenBuckets = [
+      { label: "<50 dk/min", test: function (v) { return v < 50; } },
+      { label: "50-89 dk/min", test: function (v) { return v >= 50 && v < 90; } },
+      { label: "90 dk/min", test: function (v) { return v === 90; } },
+      { label: "91-99 dk/min", test: function (v) { return v > 90 && v < 100; } },
+      { label: "100-119 dk/min", test: function (v) { return v >= 100 && v < 120; } },
+      { label: "120+ dk/min", test: function (v) { return v >= 120; } }
+    ];
+    lenBuckets.forEach(function (b) { b.n = 0; b.wins = 0; });
+    matches.forEach(function (m) {
+      if (m.length_min == null) return;
+      for (var i = 0; i < lenBuckets.length; i++) if (lenBuckets[i].test(m.length_min)) { lenBuckets[i].n++; if (m.result === "W") lenBuckets[i].wins++; break; }
+    });
+    var lengthBreakdown = lenBuckets.filter(function (b) { return b.n > 0; }).map(function (b) { return { label: b.label, n: b.n, win_pct: b.n ? b.wins / b.n * 100 : 0 }; });
+
+    // mode (MDI) breakdown — raw field, meaning not fully decoded (see note in the Mode card)
+    var modeMap = {};
+    matches.forEach(function (m) {
+      var k = m.mode == null ? "bilinmiyor/unknown" : String(m.mode);
+      var e = modeMap[k] || (modeMap[k] = { label: k === "bilinmiyor/unknown" ? k : "Mod/Mode " + k, n: 0, wins: 0 });
+      e.n++; if (m.result === "W") e.wins++;
+    });
+    var modeBreakdown = Object.keys(modeMap).map(function (k) { return modeMap[k]; })
+      .sort(function (a, b) { return b.n - a.n; })
+      .map(function (e) { return { label: e.label, n: e.n, win_pct: e.wins / e.n * 100 }; });
+
+    return {
+      extendedOverview: extendedOverview, attackExtra: attackExtra, firstGoalStats: firstGoalStats,
+      defenseExtra: defenseExtra, motmLeaderboard: motmLeaderboard, contributionLeaderboard: contributionLeaderboard,
+      deadliestDuos: deadliestDuos, disciplineLeaderboard: disciplineLeaderboard,
+      lengthBreakdown: lengthBreakdown, modeBreakdown: modeBreakdown
+    };
+  }
+
+  var WD_EN_FULL = { "Paz": "Sunday", "Pzt": "Monday", "Sal": "Tuesday", "Çar": "Wednesday", "Per": "Thursday", "Cum": "Friday", "Cmt": "Saturday" };
+
+  function bi(tr, en) {
+    return tr + '<span class="insight-en">' + en + '</span>';
+  }
+
+  function buildInsights(s, x) {
+    var list = [];
+    var fg = x.firstGoalStats;
+    if (fg.with_goals > 10) {
+      var a = fg.win_pct_when_first.toFixed(0), b = fg.win_pct_when_conceded_first.toFixed(0), c = Math.abs(fg.win_pct_when_first - fg.win_pct_when_conceded_first).toFixed(0);
+      list.push(bi(
+        "İlk golü attığında kazanma oranın %" + a + ", ilk golü yediğinde %" + b + " — " + c + " puanlık fark.",
+        "Your win rate is " + a + "% when you score first, vs " + b + "% when you concede first — a " + c + "-point gap."
+      ));
+    }
+    if (fg.opp_first_n > 5) {
+      var pct = (fg.comeback_wins / fg.opp_first_n * 100).toFixed(0);
+      list.push(bi(
+        "İlk golü yediğin " + fg.opp_first_n + " maçtan " + fg.comeback_wins + " tanesini kazanarak geri döndün (%" + pct + ").",
+        "Of the " + fg.opp_first_n + " matches where you conceded first, you came back to win " + fg.comeback_wins + " (" + pct + "%)."
+      ));
+    }
+    var l10 = x.extendedOverview.last10, seasonPct = s.overview.win_pct;
+    if (l10.n >= 5) {
+      var diff = l10.win_pct - seasonPct;
+      list.push(bi(
+        "Son " + l10.n + " maçta kazanma oranın %" + l10.win_pct.toFixed(0) + ", sezon ortalaman %" + seasonPct.toFixed(0) + " — " + (diff >= 0 ? "formun yükseliyor" : "formun düşüyor") + " (" + fmtSigned(diff) + " puan).",
+        "Over your last " + l10.n + " matches your win rate is " + l10.win_pct.toFixed(0) + "%, vs a season average of " + seasonPct.toFixed(0) + "% — your form is " + (diff >= 0 ? "rising" : "dipping") + " (" + fmtSigned(diff) + " points)."
+      ));
+    }
+    list.push(bi(
+      "En uzun galibiyet serin " + x.extendedOverview.longest_win + " maç, en uzun mağlubiyet serin " + x.extendedOverview.longest_loss + " maç.",
+      "Your longest win streak is " + x.extendedOverview.longest_win + " matches; your longest losing streak is " + x.extendedOverview.longest_loss + " matches."
+    ));
+    var wd = s.weekdayPerf.slice().sort(function (a, b) { return b.win_pct - a.win_pct; });
+    if (wd.length > 2 && wd[0].n >= 10 && wd[wd.length - 1].n >= 10) {
+      var bestEn = s.WD_EN && WD_EN_FULL[wd[0].label] || wd[0].label;
+      var worstEn = s.WD_EN && WD_EN_FULL[wd[wd.length - 1].label] || wd[wd.length - 1].label;
+      list.push(bi(
+        wd[0].label + " günleri en iyi performansını gösteriyorsun (%" + wd[0].win_pct.toFixed(0) + "), " + wd[wd.length - 1].label + " günleri en zayıf (%" + wd[wd.length - 1].win_pct.toFixed(0) + ").",
+        "You perform best on " + bestEn + "s (" + wd[0].win_pct.toFixed(0) + "%), and weakest on " + worstEn + "s (" + wd[wd.length - 1].win_pct.toFixed(0) + "%)."
+      ));
+    }
+    if (s.cards.red_matches >= 5) {
+      list.push(bi(
+        "Kırmızı kart gördüğün maçlarda kazanma oranın %" + s.cards.red_win_pct.toFixed(0) + ", genel ortalaman %" + seasonPct.toFixed(0) + ".",
+        "Your win rate in matches where you got a red card is " + s.cards.red_win_pct.toFixed(0) + "%, vs your overall average of " + seasonPct.toFixed(0) + "%."
+      ));
+    }
+    list.push(bi(
+      "Clean sheet oranın %" + x.extendedOverview.clean_sheet_pct.toFixed(0) + ", gol atamadığın maç oranı %" + x.extendedOverview.scoreless_pct.toFixed(0) + ".",
+      "Your clean-sheet rate is " + x.extendedOverview.clean_sheet_pct.toFixed(0) + "%, and you failed to score in " + x.extendedOverview.scoreless_pct.toFixed(0) + "% of matches."
+    ));
+    return list.slice(0, 6);
+  }
+
+  // ---------- rendering ----------
+
+  function tile(container, value, label) {
+    var t = el("div", "tile");
+    t.innerHTML = '<div class="tnum">' + value + '</div><div class="tlabel">' + label + '</div>';
+    container.appendChild(t);
+  }
+
+  function withBilingualWeekdayLabels(rows) {
+    return rows.map(function (r) {
+      var en = WD_EN_FULL[r.label];
+      return en ? Object.assign({}, r, { label: r.label + "/" + en.slice(0, 3) }) : r;
+    });
+  }
+
+  function barChart(id, rows, opts) {
+    opts = opts || {};
+    var container = $(id);
+    container.innerHTML = "";
+    if (!rows || !rows.length) return;
+    var dual = !!opts.dual;
+    var maxVal = 1;
+    rows.forEach(function (r) { if (dual) maxVal = Math.max(maxVal, r.scored, r.conceded); });
+    rows.forEach(function (r) {
+      var col = el("div", "bar-col");
+      var vval = el("div", "bval");
+      var track = el("div", "btrack");
+      if (dual) {
+        vval.textContent = r.scored + "/" + r.conceded;
+        var fa = el("div", "bfill"); fa.style.height = Math.max(r.scored / maxVal * 100, r.scored > 0 ? 3 : 0) + "%"; fa.style.background = "var(--accent)";
+        var fb = el("div", "bfill"); fb.style.height = Math.max(r.conceded / maxVal * 100, r.conceded > 0 ? 3 : 0) + "%"; fb.style.background = "var(--accent-2)";
+        track.appendChild(fa); track.appendChild(fb);
+      } else {
+        var pct = r.win_pct != null ? r.win_pct : r.acc_pct;
+        vval.textContent = pct.toFixed(0) + "%";
+        var f = el("div", "bfill");
+        f.style.height = Math.max(pct, 2) + "%";
+        f.style.background = opts.colorMode === "result" ? (r.result === "W" ? "var(--good)" : r.result === "D" ? "var(--warning)" : "var(--critical)") : resultColor(pct);
+        track.appendChild(f);
+      }
+      col.appendChild(vval); col.appendChild(track);
+      col.appendChild(el("div", "blabel", r.label));
+      col.appendChild(el("div", "bn", r.n + (dual ? "" : " maç/m")));
+      container.appendChild(col);
+    });
+  }
+
+  function leaderboard(id, rows, opts) {
+    opts = opts || {};
+    var container = $(id);
+    container.innerHTML = "";
+    if (!rows.length) { container.appendChild(el("p", "note", "Veri yok. / No data.")); return; }
+    var maxVal = rows[0].n || 1;
+    rows.forEach(function (r, i) {
+      var row = el("div", "lb-row");
+      row.appendChild(el("div", "lb-rank", String(i + 1)));
+      row.appendChild(el("div", "lb-name", r.name));
+      var track = el("div", "lb-track");
+      var fill = el("div", "lb-fill");
+      fill.style.width = Math.max(r.n / maxVal * 100, 4) + "%";
+      if (opts.winPct) fill.style.background = resultColor(r.win_pct);
+      track.appendChild(fill);
+      row.appendChild(track);
+      var valText = opts.winPct ? r.win_pct.toFixed(0) + "%" : (opts.formatVal ? opts.formatVal(r) : String(r.n));
+      row.appendChild(el("div", "lb-val", valText));
+      container.appendChild(row);
+    });
+  }
+
+  function insightList(id, items) {
+    var container = $(id);
+    container.innerHTML = "";
+    var ul = el("ul", "insight-list");
+    items.forEach(function (html) { ul.appendChild(el("li", null, html)); });
+    container.appendChild(ul);
+  }
+
+  function renderAll() {
+    if (!state.matches.length) return;
+    var s = computeAll();
+    var x = computeExtra();
+
+    insightList("insightList", buildInsights(s, x));
+
+    var ot = $("overviewTiles"); ot.innerHTML = "";
+    tile(ot, s.overview.n, "Toplam Maç<br>Total Matches");
+    tile(ot, s.overview.win_pct.toFixed(1) + "%", "Galibiyet<br>Wins");
+    tile(ot, fmtSigned(s.overview.avg_diff), "Averaj / Maç<br>Avg Diff / Match");
+    tile(ot, s.overview.avg_for.toFixed(2) + " – " + s.overview.avg_against.toFixed(2), "Gol Ort.<br>Avg Goals");
+
+    barChart("chart-possession", s.possessionBuckets);
+    $("possessionNote").textContent = s.corr != null
+      ? "Possession% ile gol farkı arasındaki korelasyon: " + s.corr.toFixed(2) + " — topa daha çok sahip olduğun maçlarda kazanma oranın belirgin şekilde yükseliyor. / Correlation between possession% and goal diff: " + s.corr.toFixed(2) + " — your win rate rises noticeably as you hold more of the ball."
+      : "Yeterli veri yok. / Not enough data.";
+
+    $("cmpShots").textContent = s.shotsOverview.avg_user_shots.toFixed(2);
+    $("cmpShotsOpp").textContent = s.shotsOverview.avg_opp_shots.toFixed(2);
+    $("cmpSot").textContent = s.shotsOverview.avg_user_sot.toFixed(2);
+    $("cmpSotOpp").textContent = s.shotsOverview.avg_opp_sot.toFixed(2);
+    $("cmpAcc").textContent = s.shotsOverview.user_acc.toFixed(1) + "%";
+    $("cmpAccOpp").textContent = s.shotsOverview.opp_acc.toFixed(1) + "%";
+    barChart("chart-acc-result", s.shotsByResult, { colorMode: "result" });
+
+    barChart("chart-goal-minutes", s.goalMinutes, { dual: true });
+
+    leaderboard("lb-scorers", s.topScorers);
+    leaderboard("lb-assisters", s.topAssisters);
+    barChart("chart-weekday", withBilingualWeekdayLabels(s.weekdayPerf));
+    barChart("chart-hourly", s.hourlyPerf);
+    barChart("chart-streak-loss", s.streakLoss);
+    barChart("chart-streak-win", s.streakWin);
+
+    var et = $("extraTiles"); et.innerHTML = "";
+    tile(et, s.homeAway.home.win_pct.toFixed(1) + "%", "Ev Sahibi Win%<br>Home Win%");
+    tile(et, s.homeAway.away.win_pct.toFixed(1) + "%", "Deplasman Win%<br>Away Win%");
+    tile(et, s.cards.user_red + " / " + s.cards.opp_red, "Kırmızı Kart (Sen/Rakip)<br>Red Cards (You/Opp)");
+    tile(et, s.cards.red_win_pct != null ? s.cards.red_win_pct.toFixed(0) + "%" : "–", "Kırmızı Kartlı Maçta Win%<br>Win% With Red Card");
+
+    var xo = x.extendedOverview;
+    var et2 = $("extendedTiles"); et2.innerHTML = "";
+    tile(et2, xo.avg_pts.toFixed(2), "Maç Başı Puan (3-1-0)<br>Points / Match (3-1-0)");
+    tile(et2, xo.clean_sheet_pct.toFixed(0) + "%", "Clean Sheet (" + xo.clean_sheets + ")");
+    tile(et2, xo.scoreless_pct.toFixed(0) + "%", "Gol Atamadığın Maç<br>Scoreless Matches");
+    tile(et2, xo.longest_win + " / " + xo.longest_loss, "En Uzun G/M Serisi<br>Longest Win/Loss Streak");
+    tile(et2, xo.last10.win_pct.toFixed(0) + "% (" + xo.last10.w + "G" + xo.last10.d + "B" + xo.last10.l + "M)", "Son 10 Maç Formu<br>Last 10 Form");
+    tile(et2, xo.last20.win_pct.toFixed(0) + "% (" + xo.last20.w + "G" + xo.last20.d + "B" + xo.last20.l + "M)", "Son 20 Maç Formu<br>Last 20 Form");
+
+    var ax = x.attackExtra;
+    $("atkShotsPerGoal").textContent = ax.shots_per_goal != null ? ax.shots_per_goal.toFixed(1) : "–";
+    $("atkSotPerGoal").textContent = ax.sot_per_goal != null ? ax.sot_per_goal.toFixed(1) : "–";
+    $("atkCornersUser").textContent = ax.avg_corners_user.toFixed(2);
+    $("atkCornersOpp").textContent = ax.avg_corners_opp.toFixed(2);
+    $("atkOffsidesUser").textContent = ax.avg_offsides_user.toFixed(2);
+    $("atkOffsidesOpp").textContent = ax.avg_offsides_opp.toFixed(2);
+
+    var fg = x.firstGoalStats;
+    $("fgFirstPct").textContent = fg.user_first_pct.toFixed(0) + "%";
+    $("fgWinWhenFirst").textContent = fg.win_pct_when_first.toFixed(0) + "%";
+    $("fgWinWhenConceded").textContent = fg.win_pct_when_conceded_first.toFixed(0) + "%";
+    $("fgComeback").textContent = fg.opp_first_n ? (fg.comeback_wins / fg.opp_first_n * 100).toFixed(0) + "% (" + fg.comeback_wins + "/" + fg.opp_first_n + ")" : "–";
+
+    var de = x.defenseExtra;
+    $("defOppConv").textContent = de.opp_conversion.toFixed(1) + "%";
+    $("defOppSotConv").textContent = de.opp_sot_conversion.toFixed(1) + "%";
+    $("defFoulsWin").textContent = de.avg_fouls_in_win.toFixed(2);
+    $("defFoulsLoss").textContent = de.avg_fouls_in_loss.toFixed(2);
+
+    leaderboard("lb-motm", x.motmLeaderboard);
+    leaderboard("lb-contrib", x.contributionLeaderboard);
+    leaderboard("lb-duos", x.deadliestDuos);
+    leaderboard("lb-discipline", x.disciplineLeaderboard, { formatVal: function (r) { return r.n + (r.red ? " (" + r.red + " ⬛)" : ""); } });
+
+    barChart("chart-length", x.lengthBreakdown);
+    barChart("chart-mode", x.modeBreakdown);
+
+    renderSquad();
+  }
+
+  // ---------- squad table ----------
+
+  var squadSort = { key: "ovr", dir: "desc" };
+
+  function renderSquad() {
+    var tbody = $("squadTableBody");
+    if (!tbody) return;
+    var players = state.players || [];
+    var q = ($("squadSearch").value || "").toLocaleLowerCase("tr");
+    var rows = players.filter(function (p) {
+      return !q || (p.name || "").toLocaleLowerCase("tr").indexOf(q) !== -1;
+    });
+    var key = squadSort.key, dir = squadSort.dir;
+    rows.sort(function (a, b) {
+      var av = a[key], bv = b[key];
+      if (typeof av === "string" || typeof bv === "string") {
+        av = (av || "").toString(); bv = (bv || "").toString();
+        return dir === "asc" ? av.localeCompare(bv, "tr") : bv.localeCompare(av, "tr");
+      }
+      av = (av == null) ? -Infinity : av;
+      bv = (bv == null) ? -Infinity : bv;
+      return dir === "asc" ? av - bv : bv - av;
+    });
+    tbody.innerHTML = "";
+    rows.forEach(function (p) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, p.name || ""));
+      tr.appendChild(el("td", null, p.position || ""));
+      tr.appendChild(el("td", "num", p.ovr != null ? p.ovr : "–"));
+      tr.appendChild(el("td", null, p.foot || ""));
+      ["speed", "acceleration", "stamina", "strength", "control", "pass", "shot", "tackle"].forEach(function (k) {
+        tr.appendChild(el("td", "num", p[k] != null ? p[k] : "–"));
+      });
+      tbody.appendChild(tr);
+    });
+    document.querySelectorAll("#squadTable th[data-key]").forEach(function (th) {
+      th.classList.toggle("sorted", th.dataset.key === key);
+      th.classList.toggle("asc", th.dataset.key === key && dir === "asc");
+    });
+  }
+
+  document.querySelectorAll("#squadTable th[data-key]").forEach(function (th) {
+    th.addEventListener("click", function () {
+      var key = th.dataset.key;
+      if (squadSort.key === key) squadSort.dir = squadSort.dir === "asc" ? "desc" : "asc";
+      else { squadSort.key = key; squadSort.dir = (key === "name" || key === "position" || key === "foot") ? "asc" : "desc"; }
+      renderSquad();
+    });
+  });
+  $("squadSearch").addEventListener("input", renderSquad);
+
+  // ---------- live sync ----------
+
+  function maxMtm() {
+    var max = 0;
+    state.matches.forEach(function (m) { if (m.mtm > max) max = m.mtm; });
+    return max;
+  }
+
+  function fetchPage(cursor) {
+    return fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json, text/plain, */*" },
+      body: JSON.stringify({ queryType: "AWSGetMatchHistory", queryData: { TId: TID, ITs: ITS, LIM: LIM, MTm: cursor }, analytics: { origin: 0 } })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("API HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  async function harvestNew(lastMtm, onProgress) {
+    var cursor = String(Math.floor(Date.now() / 1000) + 120);
+    var collected = [];
+    var pages = 0;
+    while (true) {
+      var json = await fetchPage(cursor);
+      var results = json.results || [];
+      pages++;
+      var stop = false;
+      var minMtmThisPage = null;
+      results.forEach(function (rec) {
+        var mtm = parseInt(rec.MTm, 10);
+        if (minMtmThisPage == null || mtm < minMtmThisPage) minMtmThisPage = mtm;
+        if (mtm > lastMtm) collected.push(rec);
+      });
+      onProgress(collected.length, pages);
+      if (!json.LEK || results.length < LIM) break;
+      if (minMtmThisPage != null && minMtmThisPage <= lastMtm) break;
+      cursor = json.LEK;
+      await sleep(DELAY_MS);
+    }
+    return collected;
+  }
+
+  function setStatus(text) { $("syncStatus").textContent = text; }
+
+  async function doSync() {
+    var btn = $("syncBtn");
+    btn.disabled = true;
+    var originalLabel = btn.textContent;
+    btn.textContent = "Taranıyor… / Scanning…";
+    try {
+      var lastMtm = maxMtm();
+      setStatus("API taranıyor… / Scanning API…");
+      var newRecords = await harvestNew(lastMtm, function (count, pages) {
+        setStatus(count + " yeni maç bulundu / new matches found (sayfa/page " + pages + ")…");
+      });
+      if (!newRecords.length) {
+        setStatus("Zaten güncel — yeni maç yok. / Already up to date — no new matches.");
+        return;
+      }
+      setStatus(newRecords.length + " yeni maç kaydediliyor… / new matches saving…");
+      var res = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newRecords)
+      });
+      var result = await res.json();
+      if (!result.ok) throw new Error(result.error || "kaydetme hatası / save error");
+      await loadData();
+      renderAll();
+      setStatus("+" + result.addedRawRecords + " yeni maç eklendi / added · toplam/total " + result.totalRawRecords + " · az önce güncellendi / just updated");
+    } catch (e) {
+      setStatus("Hata / Error: " + (e && e.message ? e.message : String(e)));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+    }
+  }
+
+  $("syncBtn").addEventListener("click", doSync);
+
+  loadData().then(function () {
+    setStatus(state.matches.length + " maç yüklü / matches loaded");
+    renderAll();
+  }).catch(function (e) {
+    setStatus("Veri yüklenemedi / Failed to load data: " + e.message);
+  });
+})();
+</script>
+</body>
+</html>
