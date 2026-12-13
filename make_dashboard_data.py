@@ -1,11 +1,20 @@
 # -*- coding: utf-8 -*-
 import json
 import os
+import re
 
 SCRATCH = os.path.dirname(os.path.abspath(__file__))
 RAW_JSON = os.path.join(SCRATCH, "dls_matches_raw.json")
 OUT_DIR = os.path.join(SCRATCH, "dash_data")
 os.makedirs(OUT_DIR, exist_ok=True)
+
+_NAME_RE = re.compile(r"[^\w\s.'\-]", re.UNICODE)
+
+def clean_name(v):
+    if v is None:
+        return None
+    v = _NAME_RE.sub("", str(v)).strip()[:80]
+    return v or None
 
 def round1(v):
     return round(v, 1) if v is not None else None
@@ -45,7 +54,7 @@ def main():
             "match_id": str(mtm),
             "mtm": mtm,
             "opponent_id": rec.get("OId"),
-            "opponent_name": rec.get("TNL"),
+            "opponent_name": clean_name(rec.get("TNL")),
             "is_home": 1 if is_home else 0,
             "user_score": us,
             "opponent_score": osc,
@@ -73,30 +82,30 @@ def main():
             "away_pen": rec.get("APe") or 0,
             "length_min": rec.get("Min"),
             "mode": rec.get("MDI"),
-            "motm": rec.get("MOTM"),
+            "motm": clean_name(rec.get("MOTM")),
             "team_motm": rec.get("Team_MOTM") or 0,
         })
 
         for g in rec.get("UGo", []):
             goal_rows.append({
                 "match_id": str(mtm), "mtm": mtm, "side": "user",
-                "minute": g.get("Ti"), "scorer": g.get("scorer"), "assister": g.get("assister"),
+                "minute": g.get("Ti"), "scorer": clean_name(g.get("scorer")), "assister": clean_name(g.get("assister")),
             })
         for g in rec.get("OGo", []):
             goal_rows.append({
                 "match_id": str(mtm), "mtm": mtm, "side": "opponent",
-                "minute": g.get("Ti"), "scorer": g.get("scorer"), "assister": g.get("assister"),
+                "minute": g.get("Ti"), "scorer": clean_name(g.get("scorer")), "assister": clean_name(g.get("assister")),
             })
 
         for c in rec.get("URe", []):
             card_rows.append({
                 "match_id": str(mtm), "mtm": mtm, "side": "user",
-                "minute": c.get("Ti"), "is_yellow": 1 if c.get("Ye") else 0, "player": c.get("player"),
+                "minute": c.get("Ti"), "is_yellow": 1 if c.get("Ye") else 0, "player": clean_name(c.get("player")),
             })
         for c in rec.get("ORe", []):
             card_rows.append({
                 "match_id": str(mtm), "mtm": mtm, "side": "opponent",
-                "minute": c.get("Ti"), "is_yellow": 1 if c.get("Ye") else 0, "player": c.get("player"),
+                "minute": c.get("Ti"), "is_yellow": 1 if c.get("Ye") else 0, "player": clean_name(c.get("player")),
             })
 
     with open(os.path.join(OUT_DIR, "matches.json"), "w", encoding="utf-8") as f:

@@ -2,6 +2,8 @@ import http.server
 import socketserver
 import json
 import os
+import secrets
+import shutil
 import subprocess
 import sys
 import datetime
@@ -10,7 +12,24 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 RAW_JSON = os.path.join(ROOT, "dls_matches_raw.json")
 DASH_DATA = os.path.join(ROOT, "dash_data")
 DASHBOARD_HTML = os.path.join(ROOT, "dashboard.html")
+TOKEN_FILE = os.path.join(ROOT, ".sync_token")
 PORT = 8787
+MAX_BODY_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def get_or_create_token():
+    if os.path.exists(TOKEN_FILE):
+        with open(TOKEN_FILE, encoding="utf-8") as f:
+            tok = f.read().strip()
+        if tok:
+            return tok
+    tok = secrets.token_hex(32)
+    with open(TOKEN_FILE, "w", encoding="utf-8") as f:
+        f.write(tok)
+    return tok
+
+
+SYNC_TOKEN = get_or_create_token()
 
 
 def regenerate():
@@ -38,8 +57,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         try:
             if path == "/" or path == "/dashboard.html":
-                with open(DASHBOARD_HTML, "rb") as f:
-                    self._send(200, "text/html; charset=utf-8", f.read())
+                with open(DASHBOARD_HTML, encoding="utf-8") as f:
+                    html = f.read()
+                html = html.replace("__SYNC_TOKEN__", SYNC_TOKEN)
+                self._send(200, "text/html; charset=utf-8", html.encode("utf-8"))
             elif path == "/data/matches.json":
                 with open(os.path.join(DASH_DATA, "matches.json"), "rb") as f:
                     self._send(200, "application/json", f.read())
@@ -63,8 +84,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path != "/api/sync":
             self._send(404, "text/plain", b"not found")
             return
+
+        if not secrets.compare_digest(self.headers.get("X-Sync-Token", ""), SYNC_TOKEN):
+            self._send(403, "text/plain", b"forbidden")
+            return
+
+        content_type = self.headers.get("Content-Type", "")
+        if not content_type.split(";")[0].strip() == "application/json":
+            self._send(415, "text/plain", b"Content-Type must be application/json")
+            return
+
         try:
             length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            length = 0
+        if length > MAX_BODY_BYTES:
+            self._send(413, "text/plain", b"payload too large")
+            return
+
+        try:
             body = self.rfile.read(length)
             new_records = json.loads(body)
             if not isinstance(new_records, list):
@@ -84,6 +122,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             added = after - before
 
             merged = sorted(by_mtm.values(), key=lambda r: int(r["MTm"]))
+            shutil.copyfile(RAW_JSON, RAW_JSON + ".bak")
             with open(RAW_JSON, "w", encoding="utf-8") as f:
                 json.dump(merged, f, ensure_ascii=False)
 

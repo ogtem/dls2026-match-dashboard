@@ -1,3 +1,7 @@
+.sync_token
+*.bak
 __pycache__/
 *.pyc
 .DS_Store
+dash_data/player_screenshots/
+dash_data/dizilis/

@@ -22,7 +22,10 @@ dls_matches_raw.json          raw match export (list of match records)
 
 server.py   serves dashboard.html + dash_data/*.json, and on POST /api/sync
             merges newly supplied raw records into dls_matches_raw.json and
-            re-runs both ETL scripts to refresh everything.
+            re-runs both ETL scripts to refresh everything. The sync endpoint
+            is protected by a shared token (`.sync_token`), generated on
+            first run and never committed; the page picks it up automatically
+            from the server, so nothing needs to be configured by hand.
 
 dashboard.html   single-file frontend: fetches the dash_data JSON and renders
                  all the charts/leaderboards/tables client-side.

@@ -306,11 +306,13 @@ h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; }
   var LIM = 10;
   var API_URL = "https://st.cf.api.ftpub.net/StatsTracker_Frontline";
   var DELAY_MS = 450;
+  var SYNC_TOKEN = "__SYNC_TOKEN__";
 
   var state = { matches: [], goals: [], cards: [], players: [] };
 
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function elHtml(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function fmtSigned(n) { var r = Math.round(n * 100) / 100; return (r > 0 ? "+" : "") + r.toFixed(2); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -736,7 +738,7 @@ h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; }
     var container = $(id);
     container.innerHTML = "";
     var ul = el("ul", "insight-list");
-    items.forEach(function (html) { ul.appendChild(el("li", null, html)); });
+    items.forEach(function (html) { ul.appendChild(elHtml("li", null, html)); });
     container.appendChild(ul);
   }
 
@@ -935,7 +937,7 @@ h1 { font-size: 20px; font-weight: 600; margin: 2px 0 0; }
       setStatus(newRecords.length + " yeni maç kaydediliyor… / new matches saving…");
       var res = await fetch("/api/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Sync-Token": SYNC_TOKEN },
         body: JSON.stringify(newRecords)
       });
       var result = await res.json();
